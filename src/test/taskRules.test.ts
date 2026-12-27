@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Subtask, Task, TaskStatus } from '../types/task'
 import {
+  canDropOnStatus,
   canMoveToNextStatus,
   filterTasks,
   getNextStatus,
@@ -95,6 +96,46 @@ describe('canMoveToNextStatus', () => {
     const task = createTask({ status: 'done' })
 
     expect(canMoveToNextStatus(task)).toMatchObject({ allowed: false })
+  })
+})
+
+describe('canDropOnStatus', () => {
+  it('bir sonraki sütuna bırakmaya izin verir', () => {
+    expect(canDropOnStatus(createTask(), 'in_progress').allowed).toBe(true)
+    expect(
+      canDropOnStatus(createTask({ status: 'in_progress' }), 'done').allowed,
+    ).toBe(true)
+  })
+
+  it.each([
+    { from: 'in_progress', to: 'todo' },
+    { from: 'done', to: 'in_progress' },
+    { from: 'done', to: 'todo' },
+  ] as const)('$from -> $to geri taşımasını reddeder', ({ from, to }) => {
+    expect(canDropOnStatus(createTask({ status: from }), to)).toEqual({
+      allowed: false,
+      reason: 'Görevler geri taşınamaz',
+    })
+  })
+
+  it('todo -> done atlamasını reddeder', () => {
+    expect(canDropOnStatus(createTask(), 'done')).toEqual({
+      allowed: false,
+      reason:
+        'Görevler To Do sütunundan doğrudan Done sütununa taşınamaz',
+    })
+  })
+
+  it('eksik alt görevle done sütununa bırakmayı reddeder', () => {
+    const task = createTask({
+      status: 'in_progress',
+      subtasks: createSubtasks(false, false),
+    })
+
+    expect(canDropOnStatus(task, 'done')).toEqual({
+      allowed: false,
+      reason: '2 alt görev tamamlanmadı',
+    })
   })
 })
 

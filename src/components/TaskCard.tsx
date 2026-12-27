@@ -6,6 +6,7 @@ import {
   TriangleAlert,
   UserRound,
 } from 'lucide-react'
+import type { DragEvent } from 'react'
 import type { Task, TaskPriority, User } from '../types/task'
 import {
   PRIORITY_LABELS,
@@ -97,16 +98,22 @@ interface TaskCardProps {
   task: Task
   assignee: User | undefined
   isSelected: boolean
+  isDragging: boolean
   onOpen: () => void
   onMove: () => void
+  onDragStart: (event: DragEvent) => void
+  onDragEnd: () => void
 }
 
 export function TaskCard({
   task,
   assignee,
   isSelected,
+  isDragging,
   onOpen,
   onMove,
+  onDragStart,
+  onDragEnd,
 }: TaskCardProps) {
   const isDone = task.status === 'done'
   const isOverdue = isTaskOverdue(task, new Date())
@@ -120,8 +127,15 @@ export function TaskCard({
   else if (isOverdue) frameClass = 'border-red-300 shadow-xs hover:border-red-400 hover:shadow-md'
 
   return (
+    // Tıklama kartın tamamında dinlenir; klavyeyle başlık butonundan buraya ulaşır.
     <article
-      className={`relative rounded-xl border bg-card p-3.5 transition-[border-color,box-shadow] duration-200 ease-out xl:p-4 ${frameClass}`}
+      draggable={!isDone}
+      onClick={onOpen}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      className={`relative cursor-pointer rounded-xl border bg-card p-3.5 transition-[border-color,box-shadow,opacity] duration-200 ease-out xl:p-4 ${frameClass} ${
+        isDragging ? 'opacity-50' : ''
+      }`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-auto flex">
@@ -150,13 +164,12 @@ export function TaskCard({
       </div>
 
       <h3 className="mt-3">
-        {/* after: katmanı, kartın tamamını tıklanabilir yapar. */}
+        {/* Fareyi karta bırakır: Firefox, buton üzerinden sürüklemeyi başlatmaz. */}
         <button
           type="button"
           id={`task-${task.id}`}
           aria-haspopup="dialog"
-          onClick={onOpen}
-          className="block w-full text-left outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-primary"
+          className="pointer-events-none block w-full text-left outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-primary"
         >
           <span
             className={`line-clamp-3 [overflow-wrap:anywhere] ${
@@ -209,10 +222,11 @@ export function TaskCard({
             disabled={!moveCheck.allowed}
             aria-describedby={moveCheck.allowed ? undefined : warningId}
             onClick={(event) => {
+              event.stopPropagation()
               // Çift tıklama, yukarı kayan bir sonraki kartı da taşımasın.
               if (event.detail <= 1) onMove()
             }}
-            className={`relative z-10 inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors max-md:w-full md:h-8 disabled:cursor-not-allowed disabled:border-line disabled:bg-slate-100 disabled:text-slate-500 ${
+            className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors max-md:w-full md:h-8 disabled:cursor-not-allowed disabled:border-line disabled:bg-slate-100 disabled:text-slate-500 ${
               task.status === 'todo'
                 ? 'border-primary/40 bg-blue-50 text-primary-hover hover:bg-blue-100'
                 : 'border-primary bg-primary text-white hover:bg-primary-hover'

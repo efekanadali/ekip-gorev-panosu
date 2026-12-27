@@ -1,19 +1,34 @@
-import { useCallback, useRef, useState, type MouseEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+} from 'react'
 import { flushSync } from 'react-dom'
 import { Board } from './components/Board'
 import { FilterBar } from './components/FilterBar'
 import { Header } from './components/Header'
-import { ErrorView, LoadingView, NoResultsView } from './components/StateViews'
+import {
+  ErrorView,
+  LoadingView,
+  NoResultsView,
+  Toast,
+  type ToastMessage,
+} from './components/StateViews'
 import { TaskDetailDrawer } from './components/TaskDetailDrawer'
 import { TaskFormModal } from './components/TaskFormModal'
 import { useTasks } from './hooks/useTasks'
 import type { NewTask, Task, TaskStatus } from './types/task'
+import { readFiltersFromUrl, writeFiltersToUrl } from './utils/filterParams'
 import {
   STATUS_LABELS,
   filterTasks,
   getNextStatus,
   type TaskFilters,
 } from './utils/taskRules'
+
+const TOAST_DURATION_MS = 3000
 
 function App() {
   const { users, tasks, loadState, retry, addTask, moveTask, toggleSubtask } =
@@ -22,9 +37,10 @@ function App() {
   const [drawerTaskId, setDrawerTaskId] = useState<number | null>(null)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [isFormOpen, setIsFormOpen] = useState(false)
-  const [filters, setFilters] = useState<TaskFilters>({})
+  const [filters, setFilters] = useState<TaskFilters>(readFiltersFromUrl)
   const [activeStatus, setActiveStatus] = useState<TaskStatus>('todo')
   const [announcement, setAnnouncement] = useState('')
+  const [toast, setToast] = useState<ToastMessage | null>(null)
   const mainRef = useRef<HTMLElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const newTaskButtonRef = useRef<HTMLButtonElement>(null)
@@ -36,6 +52,17 @@ function App() {
     Boolean(filters.search?.trim()) ||
     filters.assigneeId !== undefined ||
     filters.priority !== undefined
+
+  useEffect(() => {
+    writeFiltersToUrl(filters)
+  }, [filters])
+
+  useEffect(() => {
+    if (!toast) return
+
+    const timer = setTimeout(() => setToast(null), TOAST_DURATION_MS)
+    return () => clearTimeout(timer)
+  }, [toast])
 
   // Çekmece kapanınca odak ilgili karta, kart listede değilse ana alana döner.
   const closeDrawer = useCallback(() => {
@@ -93,6 +120,11 @@ function App() {
     )
   }
 
+  function handleRejectMove(reason: string) {
+    // Yeni id, aynı mesaj art arda geldiğinde de yeniden okunmasını sağlar.
+    setToast((current) => ({ id: (current?.id ?? 0) + 1, text: `${reason}.` }))
+  }
+
   // Dar ekranda çekmece tam ekrandır; arkadaki içerik odak alamamalı.
   const behindDrawer = isDrawerOpen
     ? 'max-lg:invisible max-lg:transition-[visibility] max-lg:duration-200'
@@ -142,6 +174,7 @@ function App() {
                   onActiveStatusChange={setActiveStatus}
                   onOpenTask={openDrawer}
                   onMoveTask={handleMove}
+                  onRejectMove={handleRejectMove}
                 />
               )}
             </div>
@@ -186,6 +219,8 @@ function App() {
           onSubmit={handleCreate}
         />
       )}
+
+      <Toast toast={toast} />
 
       <p aria-live="polite" className="sr-only">
         {announcement}

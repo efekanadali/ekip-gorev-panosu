@@ -103,6 +103,27 @@ export function isTaskOverdue(
   return task.dueDate < toDateKey(today)
 }
 
+const STATUS_ORDER: TaskStatus[] = ['todo', 'in_progress', 'done']
+
+/** Görevin, sürüklendiği farklı bir sütuna bırakılıp bırakılamayacağını söyler. */
+export function canDropOnStatus(
+  task: Pick<Task, 'status' | 'subtasks'>,
+  targetStatus: TaskStatus,
+): MoveCheck {
+  if (STATUS_ORDER.indexOf(targetStatus) < STATUS_ORDER.indexOf(task.status)) {
+    return { allowed: false, reason: 'Görevler geri taşınamaz' }
+  }
+
+  if (targetStatus !== getNextStatus(task.status)) {
+    return {
+      allowed: false,
+      reason: `Görevler ${STATUS_LABELS[task.status]} sütunundan doğrudan ${STATUS_LABELS[targetStatus]} sütununa taşınamaz`,
+    }
+  }
+
+  return canMoveToNextStatus(task)
+}
+
 function normalizeText(text: string): string {
   return text.trim().toLocaleLowerCase('tr-TR')
 }

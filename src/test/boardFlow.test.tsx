@@ -1,10 +1,20 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 
 // Gerçek servis ~1 sn gecikir ve 200 kart çizilir; varsayılan süre dar kalabilir.
 vi.setConfig({ testTimeout: 30_000 })
+
+afterEach(() => {
+  window.history.replaceState(null, '', '/')
+})
 
 async function renderBoard() {
   const user = userEvent.setup()
@@ -211,5 +221,147 @@ describe('To Do alt görev kilidi', () => {
     expect(
       drawer.getByRole('button', { name: 'Done Sütununa Taşı' }),
     ).toBeDisabled()
+  })
+})
+
+describe('sürükle-bırak', () => {
+  function getCards(column: string) {
+    return within(getColumn(column)).getAllByRole('article')
+  }
+
+  function dragTo(card: HTMLElement, column: string) {
+    // jsdom DataTransfer sağlamaz.
+    const dataTransfer = { setData: vi.fn(), effectAllowed: 'none' }
+    fireEvent.dragStart(card, { dataTransfer })
+    fireEvent.dragOver(getColumn(column), { dataTransfer })
+    fireEvent.drop(getColumn(column), { dataTransfer })
+  }
+
+  function getTitle(card: HTMLElement) {
+    return within(card).getByRole('heading').textContent!
+  }
+
+  it('geçerli bırakmada kartı hedef sütunun en üstüne taşır', async () => {
+    await renderBoard()
+    const card = getCards('To Do')[3]
+    const title = getTitle(card)
+
+    dragTo(card, 'In Progress')
+
+    expect(getCards('To Do')).toHaveLength(102)
+    expect(getCards('In Progress')).toHaveLength(50)
+    expect(getTitle(getCards('In Progress')[0])).toBe(title)
+  })
+
+  it('kurala aykırı bırakmaları reddeder ve nedenini bildirir', async () => {
+    await renderBoard()
+    const blockedCard = getCards('In Progress').find((card) =>
+      within(card).queryByText('2 alt görev tamamlanmadı'),
+    )!
+
+    dragTo(getCards('To Do')[0], 'Done')
+    const toast = screen.getByText(
+      'Görevler To Do sütunundan doğrudan Done sütununa taşınamaz.',
+    )
+    expect(toast.closest('[role="status"]')).toHaveAttribute(
+      'aria-live',
+      'polite',
+    )
+
+    dragTo(getCards('In Progress')[0], 'To Do')
+    expect(screen.getByText('Görevler geri taşınamaz.')).toBeVisible()
+
+    dragTo(blockedCard, 'Done')
+    expect(screen.getByText('2 alt görev tamamlanmadı.')).toBeVisible()
+
+    expect(getCards('To Do')).toHaveLength(103)
+    expect(getCards('In Progress')).toHaveLength(49)
+    expect(getCards('Done')).toHaveLength(48)
+
+    await waitFor(
+      () => expect(screen.queryByText('2 alt görev tamamlanmadı.')).toBeNull(),
+      { timeout: 4_000 },
+    )
+  })
+
+  it('yalnızca To Do ve In Progress kartları sürüklenebilir', async () => {
+    await renderBoard()
+
+    expect(getCards('To Do')[0]).toHaveAttribute('draggable', 'true')
+    expect(getCards('In Progress')[0]).toHaveAttribute('draggable', 'true')
+    getCards('Done').forEach((card) =>
+      expect(card).toHaveAttribute('draggable', 'false'),
+    )
+  })
+})
+
+describe('URL filtre senkronizasyonu', () => {
+  function getFilterControls() {
+    const filterBar = within(screen.getByRole('search'))
+    return {
+      search: filterBar.getByRole('searchbox'),
+      assignee: filterBar.getByRole('combobox', { name: /Atanan/ }),
+      priority: filterBar.getByRole('combobox', { name: /Öncelik/ }),
+    }
+  }
+
+  it('filtreleri URL parametrelerine yazar ve temizlenince siler', async () => {
+    window.history.replaceState(null, '', '/?tema=acik')
+    const user = await renderBoard()
+    const { search, assignee, priority } = getFilterControls()
+
+    await user.type(search, 'Ödeme')
+    await user.selectOptions(assignee, 'Atanmamış')
+    await user.selectOptions(priority, 'Yüksek')
+
+    const params = new URLSearchParams(window.location.search)
+    expect(Object.fromEntries(params)).toEqual({
+      tema: 'acik',
+      q: 'Ödeme',
+      atanan: 'atanmamis',
+      oncelik: 'yuksek',
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Filtreleri Temizle' }))
+    expect(window.location.search).toBe('?tema=acik')
+  })
+
+  it('açılışta filtreleri URL parametrelerinden okur', async () => {
+    window.history.replaceState(null, '', '/?q=giriş&atanan=4&oncelik=yuksek')
+    await renderBoard()
+    const { search, assignee, priority } = getFilterControls()
+
+    expect(search).toHaveValue('giriş')
+    expect(assignee).toHaveDisplayValue('Can')
+    expect(priority).toHaveDisplayValue('Yüksek')
+    expect(screen.getByText('2 / 200 görev listeleniyor')).toBeVisible()
+  })
+
+  it('geçersiz parametreleri yok sayar', async () => {
+    window.history.replaceState(null, '', '/?atanan=abc&oncelik=acil')
+    await renderBoard()
+
+    expect(screen.getAllByRole('article')).toHaveLength(200)
+    expect(window.location.search).toBe('')
+  })
+
+  it('?hata=1 ile birlikte çalışır; tekrar denenince filtreler korunur', async () => {
+    window.history.replaceState(null, '', '/?hata=1&q=giriş')
+    const user = userEvent.setup()
+    render(<App />)
+
+    const retryButton = await screen.findByRole(
+      'button',
+      { name: 'Tekrar dene' },
+      { timeout: 5_000 },
+    )
+    expect(new URLSearchParams(window.location.search).get('hata')).toBe('1')
+
+    await user.click(retryButton)
+    await screen.findByText('20 / 200 görev listeleniyor', undefined, {
+      timeout: 5_000,
+    })
+    const params = new URLSearchParams(window.location.search)
+    expect(Object.fromEntries(params)).toEqual({ q: 'giriş' })
   })
 })

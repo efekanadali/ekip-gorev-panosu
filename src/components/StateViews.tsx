@@ -1,4 +1,10 @@
-import { CircleAlert, Inbox, RotateCw, SearchX } from 'lucide-react'
+import {
+  CircleAlert,
+  Inbox,
+  RotateCw,
+  SearchX,
+  TriangleAlert,
+} from 'lucide-react'
 import type { MouseEvent } from 'react'
 
 const SKELETON_COLUMNS = [4, 3, 4]
@@ -105,6 +111,35 @@ export function EmptyColumn({ isFiltered }: { isFiltered: boolean }) {
       <p className="text-xs text-muted">{isFiltered
           ? 'Filtrelere uyan görev bulunamadı.'
           : 'Bu durumdaki görevler burada listelenir.'}</p>
+    </div>
+  )
+}
+
+export interface ToastMessage {
+  id: number
+  text: string
+}
+
+/** Kapsayıcı hep DOM'da kalır; ekran okuyucular yalnızca içeriği değişen bölgeyi okur. */
+export function Toast({ toast }: { toast: ToastMessage | null }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-none fixed right-4 bottom-4 left-4 z-30 flex justify-end"
+    >
+      {toast && (
+        <p
+          key={toast.id}
+          className="flex max-w-sm items-center gap-2.5 rounded-xl border border-red-200 bg-card px-4 py-3 text-sm font-semibold shadow-lg transition-[opacity,translate] duration-200 motion-reduce:transition-none starting:translate-y-2 starting:opacity-0"
+        >
+          <TriangleAlert
+            className="size-5 shrink-0 text-red-600"
+            aria-hidden="true"
+          />
+          {toast.text}
+        </p>
+      )}
     </div>
   )
 }

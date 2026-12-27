@@ -1,7 +1,7 @@
-import { useRef, type KeyboardEvent } from 'react'
+import { useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
 import type { Task, TaskStatus, User } from '../types/task'
-import { STATUS_LABELS } from '../utils/taskRules'
+import { STATUS_LABELS, canDropOnStatus } from '../utils/taskRules'
 import { EmptyColumn } from './StateViews'
 import { TaskCard } from './TaskCard'
 
@@ -15,6 +15,9 @@ const COLUMNS: { status: TaskStatus; accent: string; count: string }[] = [
   { status: 'done', accent: 'bg-emerald-600', count: 'bg-emerald-700 text-white' },
 ]
 
+// Tek sütunlu dar görünümde sürüklenecek hedef yoktur (Tailwind md sınırı).
+const MIN_DRAG_WIDTH = 768
+
 interface BoardProps {
   tasks: Task[]
   users: User[]
@@ -25,6 +28,7 @@ interface BoardProps {
   onActiveStatusChange: (status: TaskStatus) => void
   onOpenTask: (taskId: number) => void
   onMoveTask: (task: Task) => void
+  onRejectMove: (reason: string) => void
 }
 
 export function Board({
@@ -36,7 +40,10 @@ export function Board({
   onActiveStatusChange,
   onOpenTask,
   onMoveTask,
+  onRejectMove,
 }: BoardProps) {
+  const [draggedTask, setDraggedTask] = useState<Task | null>(null)
+  const [hoveredStatus, setHoveredStatus] = useState<TaskStatus | null>(null)
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
 
   function handleTabKeyDown(event: KeyboardEvent, index: number) {
@@ -57,6 +64,72 @@ export function Board({
     document
       .getElementById(neighbor ? `task-${neighbor.id}` : `column-${task.status}`)
       ?.focus()
+  }
+
+  function handleDragStart(event: DragEvent, task: Task) {
+    if (window.innerWidth < MIN_DRAG_WIDTH) {
+      event.preventDefault()
+      return
+    }
+
+    event.dataTransfer.effectAllowed = 'move'
+    // Firefox veri atanmadan sürüklemeyi başlatmaz.
+    event.dataTransfer.setData('text/plain', task.title)
+    setDraggedTask(task)
+  }
+
+  function endDrag() {
+    setDraggedTask(null)
+    setHoveredStatus(null)
+  }
+
+  function handleDragOver(event: DragEvent, status: TaskStatus) {
+    if (!draggedTask) return
+
+    // Geçersiz sütunda da bırakma kabul edilir ki nedeni bildirilebilsin.
+    event.preventDefault()
+    setHoveredStatus(status)
+  }
+
+  function handleDragLeave(event: DragEvent, status: TaskStatus) {
+    const isInside = event.currentTarget.contains(event.relatedTarget as Node)
+    if (isInside) return
+
+    // Yeni sütuna giriş, eskisinden çıkıştan önce bildirilir; yeni değer silinmesin.
+    setHoveredStatus((current) => (current === status ? null : current))
+  }
+
+  function handleDrop(event: DragEvent, status: TaskStatus) {
+    if (!draggedTask) return
+
+    event.preventDefault()
+    endDrag()
+    if (status === draggedTask.status) return
+
+    const dropCheck = canDropOnStatus(draggedTask, status)
+    if (!dropCheck.allowed) {
+      onRejectMove(dropCheck.reason)
+      return
+    }
+
+    flushSync(() => onMoveTask(draggedTask))
+    document
+      .getElementById(`task-${draggedTask.id}`)
+      ?.scrollIntoView({ block: 'center' })
+  }
+
+  function getDropClass(status: TaskStatus): string {
+    if (!draggedTask || status === draggedTask.status) return 'md:bg-column'
+
+    const isHovered = status === hoveredStatus
+    if (canDropOnStatus(draggedTask, status).allowed) {
+      return `md:h-full outline-2 outline-offset-2 outline-dashed outline-primary ${
+        isHovered ? 'md:bg-blue-100' : 'md:bg-column'
+      }`
+    }
+    return isHovered
+      ? 'md:h-full md:bg-red-50 outline-2 outline-offset-2 outline-dashed outline-red-400'
+      : 'md:h-full md:bg-column'
   }
 
   return (
@@ -104,9 +177,13 @@ export function Board({
               id={`column-${status}`}
               tabIndex={-1}
               aria-labelledby={`column-${status}-title`}
-              className={`max-h-full min-w-0 flex-col md:flex md:overflow-hidden md:rounded-xl md:border md:border-line md:bg-column ${
+              onDragEnter={(event) => handleDragOver(event, status)}
+              onDragOver={(event) => handleDragOver(event, status)}
+              onDragLeave={(event) => handleDragLeave(event, status)}
+              onDrop={(event) => handleDrop(event, status)}
+              className={`max-h-full min-w-0 flex-col md:flex md:overflow-hidden md:rounded-xl md:border md:border-line ${
                 status === activeStatus ? 'flex' : 'hidden'
-              }`}
+              } ${getDropClass(status)}`}
             >
               <div
                 aria-hidden="true"
@@ -140,8 +217,11 @@ export function Board({
                         task={task}
                         assignee={users.find(({ id }) => id === task.assigneeId)}
                         isSelected={task.id === selectedTaskId}
+                        isDragging={task.id === draggedTask?.id}
                         onOpen={() => onOpenTask(task.id)}
                         onMove={() => handleMove(task, columnTasks)}
+                        onDragStart={(event) => handleDragStart(event, task)}
+                        onDragEnd={endDrag}
                       />
                     </li>
                   ))}
