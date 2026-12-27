@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Yerel AI ve tasarım referansları 
+CLAUDE.md
+.claude/
+design-refs/
