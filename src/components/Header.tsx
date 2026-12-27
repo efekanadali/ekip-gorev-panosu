@@ -1,4 +1,5 @@
 import { Plus, SquareKanban } from 'lucide-react'
+import type { Ref } from 'react'
 import type { User } from '../types/task'
 import { Avatar } from './TaskCard'
 
@@ -6,9 +7,17 @@ interface HeaderProps {
   users: User[]
   taskCount: number
   isReady: boolean
+  newTaskButtonRef: Ref<HTMLButtonElement>
+  onNewTask: () => void
 }
 
-export function Header({ users, taskCount, isReady }: HeaderProps) {
+export function Header({
+  users,
+  taskCount,
+  isReady,
+  newTaskButtonRef,
+  onNewTask,
+}: HeaderProps) {
   const summary = `${users.length} üye · ${taskCount} görev`
 
   return (
@@ -48,16 +57,18 @@ export function Header({ users, taskCount, isReady }: HeaderProps) {
             ))}
           </ul>
 
-          {/* Yer tutucu: yeni görev formu Faz 3'te bağlanacak. */}
           <button
+            ref={newTaskButtonRef}
             type="button"
-            disabled
-            title="Yakında eklenecek"
-            className="flex h-9 cursor-not-allowed items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-semibold text-white md:px-4"
+            disabled={!isReady}
+            aria-haspopup="dialog"
+            aria-label="Yeni Görev"
+            onClick={onNewTask}
+            className="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60 md:px-4"
           >
             <Plus className="size-4" aria-hidden="true" />
             <span>
-              Yeni<span className="max-md:sr-only"> Görev</span>
+              Yeni<span className="max-md:hidden"> Görev</span>
             </span>
           </button>
         </div>

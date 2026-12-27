@@ -8,15 +8,16 @@ import {
 } from 'lucide-react'
 import type { Task, TaskPriority, User } from '../types/task'
 import {
+  PRIORITY_LABELS,
   canMoveToNextStatus,
   getSubtaskProgress,
   isTaskOverdue,
 } from '../utils/taskRules'
 
-const PRIORITIES: Record<TaskPriority, { label: string; className: string }> = {
-  high: { label: 'Yüksek', className: 'bg-red-50 text-red-700' },
-  medium: { label: 'Orta', className: 'bg-amber-50 text-amber-800' },
-  low: { label: 'Düşük', className: 'bg-slate-100 text-slate-600' },
+const PRIORITY_COLORS: Record<TaskPriority, string> = {
+  high: 'bg-red-50 text-red-700',
+  medium: 'bg-amber-50 text-amber-800',
+  low: 'bg-slate-100 text-slate-600',
 }
 
 const AVATAR_COLORS = [
@@ -56,11 +57,10 @@ export function Avatar({ user }: { user: User | undefined }) {
 }
 
 export function PriorityBadge({ priority }: { priority: TaskPriority }) {
-  const { label, className } = PRIORITIES[priority]
   return (
-    <span className={`${BADGE_CLASS} ${className}`}>
+    <span className={`${BADGE_CLASS} ${PRIORITY_COLORS[priority]}`}>
       <span className="sr-only">Öncelik: </span>
-      {label}
+      {PRIORITY_LABELS[priority]}
     </span>
   )
 }
@@ -115,13 +115,13 @@ export function TaskCard({
   const moveCheck = canMoveToNextStatus(task)
   const warningId = `task-${task.id}-warning`
 
-  let borderClass = 'border-line hover:border-primary/50'
-  if (isSelected) borderClass = 'border-primary ring-1 ring-primary'
-  else if (isOverdue) borderClass = 'border-red-300 hover:border-red-400'
+  let frameClass = 'border-line shadow-xs hover:border-primary/40 hover:shadow-md'
+  if (isSelected) frameClass = 'border-primary shadow-md ring-2 ring-primary/25'
+  else if (isOverdue) frameClass = 'border-red-300 shadow-xs hover:border-red-400 hover:shadow-md'
 
   return (
     <article
-      className={`relative rounded-xl border bg-card p-3.5 shadow-xs transition-shadow hover:shadow-md ${borderClass}`}
+      className={`relative rounded-xl border bg-card p-3.5 transition-[border-color,box-shadow] duration-200 ease-out xl:p-4 ${frameClass}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-auto flex">
@@ -131,8 +131,8 @@ export function TaskCard({
           <span
             className={`${BADGE_CLASS} ${
               progress.completed === progress.total
-                ? 'text-emerald-700'
-                : 'text-muted'
+                ? 'bg-emerald-50 text-emerald-700'
+                : 'bg-page text-muted'
             }`}
           >
             <ListChecks className="size-3.5" aria-hidden="true" />
@@ -149,7 +149,7 @@ export function TaskCard({
         )}
       </div>
 
-      <h3 className="mt-2.5">
+      <h3 className="mt-3">
         {/* after: katmanı, kartın tamamını tıklanabilir yapar. */}
         <button
           type="button"

@@ -1,4 +1,5 @@
-import { CircleAlert, Inbox, RotateCw } from 'lucide-react'
+import { CircleAlert, Inbox, RotateCw, SearchX } from 'lucide-react'
+import type { MouseEvent } from 'react'
 
 const SKELETON_COLUMNS = [4, 3, 4]
 
@@ -69,12 +70,41 @@ export function ErrorView({ onRetry }: { onRetry: () => void }) {
   )
 }
 
-export function EmptyColumn() {
+interface NoResultsViewProps {
+  onClear: (event: MouseEvent) => void
+}
+
+export function NoResultsView({ onClear }: NoResultsViewProps) {
+  return (
+    <div className="grid h-full place-items-center">
+      <div className="w-full max-w-sm rounded-xl border border-line bg-card p-6 text-center shadow-sm">
+        <span className="mx-auto grid size-12 place-items-center rounded-full bg-column text-muted">
+          <SearchX className="size-6" aria-hidden="true" />
+        </span>
+        <h2 className="mt-4 text-lg font-bold">Sonuç bulunamadı</h2>
+        <p className="mt-1 text-sm text-muted">
+          Arama ve filtrelere uyan görev yok.
+        </p>
+        <button
+          type="button"
+          onClick={onClear}
+          className="mt-5 inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-hover"
+        >
+          Filtreleri Temizle
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export function EmptyColumn({ isFiltered }: { isFiltered: boolean }) {
   return (
     <div className="m-1 grid place-items-center gap-1 rounded-xl border border-dashed border-slate-300 px-4 py-10 text-center md:m-2.5">
       <Inbox className="size-6 text-muted" aria-hidden="true" />
       <p className="text-sm font-semibold">Bu sütunda görev yok</p>
-      <p className="text-xs text-muted">Bu durumdaki görevler burada listelenir.</p>
+      <p className="text-xs text-muted">{isFiltered
+          ? 'Filtrelere uyan görev bulunamadı.'
+          : 'Bu durumdaki görevler burada listelenir.'}</p>
     </div>
   )
 }

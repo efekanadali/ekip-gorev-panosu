@@ -1,4 +1,4 @@
-import { ArrowRight, Check, CircleCheck, TriangleAlert, X } from 'lucide-react'
+import { ArrowRight, Check, CircleCheck, Lock, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { Task, TaskStatus, User } from '../types/task'
 import {
@@ -19,6 +19,7 @@ const STATUS_COLORS: Record<TaskStatus, string> = {
 interface TaskDetailDrawerProps {
   task: Task
   assignee: User | undefined
+  isOpen: boolean
   onClose: () => void
   onMove: () => void
   onToggleSubtask: (subtaskId: number) => void
@@ -27,42 +28,48 @@ interface TaskDetailDrawerProps {
 export function TaskDetailDrawer({
   task,
   assignee,
+  isOpen,
   onClose,
   onMove,
   onToggleSubtask,
 }: TaskDetailDrawerProps) {
   const panelRef = useRef<HTMLElement>(null)
   const isDone = task.status === 'done'
+  const canEditSubtasks = task.status === 'in_progress'
   const nextStatus = getNextStatus(task.status)
   const moveCheck = canMoveToNextStatus(task)
   const progress = getSubtaskProgress(task)
 
   // Durum değişince taşıma butonu da değişir; odak panelde tutulur.
   useEffect(() => {
-    panelRef.current?.focus()
-  }, [task.id, task.status])
+    if (isOpen) panelRef.current?.focus()
+  }, [isOpen, task.id, task.status])
 
   useEffect(() => {
+    if (!isOpen) return
+
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
+      // Üstte açık bir form varsa Esc yalnızca formu kapatır.
+      const isModalOpen = document.querySelector('dialog[open]') !== null
+      if (event.key === 'Escape' && !isModalOpen) onClose()
     }
 
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  }, [isOpen, onClose])
 
   return (
-    <aside
+    <section
       ref={panelRef}
       role="dialog"
       aria-labelledby="task-detail-title"
       tabIndex={-1}
-      className="flex flex-col bg-card outline-none motion-safe:animate-drawer-in max-lg:fixed max-lg:inset-0 max-lg:z-20 lg:max-h-full lg:w-80 lg:shrink-0 lg:self-start lg:rounded-xl lg:border lg:border-line lg:shadow-xl xl:w-96"
+      className="flex max-h-full flex-col bg-card outline-none max-lg:h-full lg:w-80 lg:rounded-xl lg:border lg:border-line lg:shadow-xl xl:w-96"
     >
       <div className="flex shrink-0 items-start gap-3 border-b border-line p-5">
         <div className="min-w-0 flex-1">
-          <p className="font-mono text-xs font-semibold text-primary">
-            Task ID #{task.id}
+          <p className="text-xs font-semibold text-primary">
+            Görev #{task.id}
           </p>
           <h2
             id="task-detail-title"
@@ -81,7 +88,13 @@ export function TaskDetailDrawer({
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-5">
+      {/* Kilitli checkbox'lar odak alamaz; alan yine de klavyeyle kaydırılabilsin. */}
+      <div
+        role="region"
+        aria-label="Görev bilgileri"
+        tabIndex={canEditSubtasks && progress.total > 0 ? undefined : 0}
+        className="scrollbar-slim min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain py-5 pr-3.5 pl-5 -outline-offset-2"
+      >
         <dl className="grid grid-cols-2 gap-4 rounded-xl border border-line bg-page p-4 text-sm [&_dt]:mb-1 [&_dt]:text-xs [&_dt]:font-semibold [&_dt]:text-muted">
           <div>
             <dt>Atanan</dt>
@@ -127,6 +140,13 @@ export function TaskDetailDrawer({
             )}
           </div>
 
+          {task.status === 'todo' && progress.total > 0 && (
+            <p className="mb-3 flex gap-2 rounded-lg bg-blue-50 p-3 text-sm text-primary-hover">
+              <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              Alt görevleri işaretlemek için önce görevi başlatın.
+            </p>
+          )}
+
           {progress.total === 0 ? (
             <p className="text-sm text-muted">Bu görevin alt görevi yok.</p>
           ) : (
@@ -135,14 +155,16 @@ export function TaskDetailDrawer({
                 <li key={subtask.id}>
                   <label
                     className={`flex min-h-11 items-center gap-3 rounded-lg border border-line px-3 py-2 text-sm ${
-                      isDone ? '' : 'cursor-pointer hover:border-primary/50'
+                      canEditSubtasks
+                        ? 'cursor-pointer hover:border-primary/50'
+                        : 'cursor-not-allowed bg-page'
                     }`}
                   >
                     <span className="relative grid size-5 shrink-0 place-items-center">
                       <input
                         type="checkbox"
                         checked={subtask.isDone}
-                        disabled={isDone}
+                        disabled={!canEditSubtasks}
                         onChange={() => onToggleSubtask(subtask.id)}
                         className="peer absolute inset-0 cursor-[inherit] appearance-none rounded-full border-2 border-slate-400 checked:border-primary checked:bg-primary"
                       />
@@ -214,6 +236,6 @@ export function TaskDetailDrawer({
           </p>
         )}
       </div>
-    </aside>
+    </section>
   )
 }

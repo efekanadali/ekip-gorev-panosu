@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchTaskBoard } from '../services/taskService'
-import type { Task, TaskBoardData } from '../types/task'
+import type { NewTask, Task, TaskBoardData } from '../types/task'
 import { canMoveToNextStatus, getNextStatus } from '../utils/taskRules'
 
 type LoadState = 'loading' | 'error' | 'ready'
@@ -34,8 +34,8 @@ function toggleSubtaskDone(
   subtaskId: number,
 ): Task[] {
   return tasks.map((task) => {
-    // Geri taşıma olmadığından tamamlanan görevin alt görevleri yeniden açılamaz.
-    if (task.id !== taskId || task.status === 'done') {
+    // Alt görevler yalnızca görev üzerinde çalışılırken değiştirilebilir.
+    if (task.id !== taskId || task.status !== 'in_progress') {
       return task
     }
 
@@ -80,6 +80,19 @@ export function useTasks() {
     setAttempt((current) => current + 1)
   }
 
+  /** Görevi To Do sütununun en üstüne ekler ve eklenen görevi döner. */
+  function addTask(newTask: NewTask): Task {
+    const task: Task = {
+      ...newTask,
+      id: Math.max(0, ...board.tasks.map(({ id }) => id)) + 1,
+      status: 'todo',
+      subtasks: [],
+    }
+
+    setBoard((current) => ({ ...current, tasks: [task, ...current.tasks] }))
+    return task
+  }
+
   function moveTask(taskId: number) {
     setBoard((current) => ({
       ...current,
@@ -94,5 +107,5 @@ export function useTasks() {
     }))
   }
 
-  return { ...board, loadState, retry, moveTask, toggleSubtask }
+  return { ...board, loadState, retry, addTask, moveTask, toggleSubtask }
 }

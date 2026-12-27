@@ -12,15 +12,6 @@
   --color-brand-from: #06b6d4;
   --color-brand-via: #2563eb;
   --color-brand-to: #6366f1;
-
-  --animate-drawer-in: drawer-in 180ms ease-out;
-
-  @keyframes drawer-in {
-    from {
-      opacity: 0;
-      transform: translateX(24px);
-    }
-  }
 }
 
 @layer base {
@@ -32,8 +23,45 @@
     cursor: pointer;
   }
 
+  /* Renk geçişli butonlarda halka baştan doğru renkte görünür. */
+  *,
+  ::after {
+    outline-color: var(--color-primary);
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
+  }
+}
+
+@utility scrollbar-slim {
+  scrollbar-gutter: stable;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: #c9d2e3;
+  }
+
+  &:hover::-webkit-scrollbar-thumb {
+    background: #a3b0c8;
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background: #7b8aa6;
+  }
+
+  /* Firefox ::-webkit-scrollbar desteklemez. */
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: #a3b0c8 transparent;
   }
 }
