@@ -1,5 +1,11 @@
 import type { Task, TaskPriority, TaskStatus } from '../types/task'
 
+export const STATUS_LABELS: Record<TaskStatus, string> = {
+  todo: 'To Do',
+  in_progress: 'In Progress',
+  done: 'Done',
+}
+
 const NEXT_STATUS: Record<TaskStatus, TaskStatus | null> = {
   todo: 'in_progress',
   in_progress: 'done',
