@@ -28,6 +28,12 @@ export interface Task {
   subtasks: Subtask[]
 }
 
+/** Yeni görev formunda kullanıcının belirlediği alanlar */
+export type NewTask = Pick<
+  Task,
+  'title' | 'assigneeId' | 'priority' | 'dueDate'
+>
+
 /** gorevler.json dosyasının kök yapısı */
 export interface TaskBoardData {
   users: User[]
